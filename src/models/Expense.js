@@ -22,6 +22,20 @@ const expenseSchema = new mongoose.Schema({
     type: String,
     required: true,
     trim: true
+  },
+  /** once = lançamento único; until = parcelado; always = todo mês, sem fim. */
+  recurrence: {
+    type: String,
+    enum: ['once', 'until', 'always'],
+    default: 'once'
+  },
+  recurrenceStart: {
+    type: Date,
+    default: null
+  },
+  recurrenceEnd: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: true

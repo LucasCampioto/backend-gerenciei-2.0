@@ -2,6 +2,7 @@ const { tenantFilter, tenantCreateFields, scopeUserId } = require('../utils/tena
 const mongoose = require('mongoose');
 const Sale = require('../models/Sale');
 const Expense = require('../models/Expense');
+const { annualRecurringTotals, RECURRING } = require('../utils/expenseRecurrence');
 
 function round2(n) {
   return Math.round(Number(n) * 100) / 100;
@@ -12,7 +13,7 @@ async function getAnnualBalance(req, res, next) {
     const userObjectId = new mongoose.Types.ObjectId(scopeUserId(req));
     const maxYear = new Date().getUTCFullYear();
 
-    const [salesByYear, expensesByYear] = await Promise.all([
+    const [salesByYear, expensesByYear, recurringByYear] = await Promise.all([
       Sale.aggregate([
         { $match: { userId: userObjectId } },
         {
@@ -23,14 +24,15 @@ async function getAnnualBalance(req, res, next) {
         }
       ]),
       Expense.aggregate([
-        { $match: { userId: userObjectId } },
+        { $match: { userId: userObjectId, recurrence: { $nin: RECURRING } } },
         {
           $group: {
             _id: { $year: '$createdAt' },
             custo: { $sum: '$value' }
           }
         }
-      ])
+      ]),
+      annualRecurringTotals(userObjectId, maxYear)
     ]);
 
     const lucroByYear = {};
@@ -47,6 +49,10 @@ async function getAnnualBalance(req, res, next) {
       if (typeof y === 'number' && y <= maxYear) {
         custoByYear[y] = row.custo ?? 0;
       }
+    }
+    for (const [year, total] of Object.entries(recurringByYear)) {
+      const y = Number(year);
+      if (y <= maxYear) custoByYear[y] = (custoByYear[y] || 0) + total;
     }
 
     const yearsWithData = new Set([

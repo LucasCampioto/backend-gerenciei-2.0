@@ -1,7 +1,7 @@
 const { tenantFilter, tenantCreateFields, scopeUserId } = require('../utils/tenantScope');
 const mongoose = require('mongoose');
 const Sale = require('../models/Sale');
-const Expense = require('../models/Expense');
+const { sumExpensesInPeriod } = require('../utils/expenseRecurrence');
 const {
   buildClosingQueue,
 } = require('../services/commercialIntelligence.service');
@@ -125,22 +125,7 @@ async function aggregateSalesSummary(userObjectId, start, end) {
 }
 
 async function aggregateExpensesTotal(userObjectId, start, end) {
-  const [result] = await Expense.aggregate([
-    {
-      $match: {
-        userId: userObjectId,
-        createdAt: { $gte: start, $lte: end },
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        total: { $sum: '$value' },
-      },
-    },
-  ]);
-
-  return round2(result?.total ?? 0);
+  return sumExpensesInPeriod(userObjectId, start, end);
 }
 
 async function aggregateRecurrenceRate(userObjectId, start, end, windowDays = 30) {
