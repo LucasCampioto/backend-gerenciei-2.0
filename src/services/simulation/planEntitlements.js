@@ -1,7 +1,7 @@
 const { isSubscriptionBypassUser } = require('./subscriptionBypass');
 
 /** @typedef {'gestao' | 'profissional' | 'enterprise' | 'legado'} PlanTier */
-/** @typedef {'ops' | 'pricing_simulator' | 'ai_simulation' | 'whatsapp' | 'marketing' | 'crm' | 'commercial_ai' | 'forms'} PlanFeature */
+/** @typedef {'ops' | 'pricing_simulator' | 'ai_simulation' | 'whatsapp' | 'marketing' | 'crm' | 'commercial_ai' | 'forms' | 'checkup'} PlanFeature */
 
 const VALID_TIERS = new Set(['gestao', 'profissional', 'enterprise', 'legado']);
 
@@ -21,6 +21,7 @@ const FULL_FEATURES = new Set([
   'crm',
   'commercial_ai',
   'forms',
+  'checkup',
 ]);
 
 const FEATURES_BY_TIER = {

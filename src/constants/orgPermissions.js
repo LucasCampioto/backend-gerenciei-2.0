@@ -84,6 +84,16 @@ const PERMISSION_GROUPS = Object.freeze([
     ],
   },
   {
+    id: 'checkup',
+    label: 'Check-up',
+    screens: [
+      { id: 'checkup.diagnostico', label: 'Diagnóstico' },
+      { id: 'checkup.resultado', label: 'Resultado & Margem' },
+      { id: 'checkup.custos', label: 'Custos' },
+      { id: 'checkup.metas', label: 'Metas' },
+    ],
+  },
+  {
     id: 'equipe',
     label: 'Acessos',
     screens: [{ id: 'equipe', label: 'Acessos' }],
@@ -150,7 +160,7 @@ const OWNER_PERMISSIONS = Object.freeze([...ALL_SCREEN_IDS]);
 const PRESET_MODULES = Object.freeze({
   marketing: ['home', 'agenda', 'marketing', 'whatsapp', 'crm'],
   comercial: ['home', 'agenda', 'crm', 'vendas', 'gestao', 'simulacoes'],
-  financeiro: ['home', 'financeiro', 'vendas', 'relatorios'],
+  financeiro: ['home', 'financeiro', 'vendas', 'relatorios', 'checkup'],
   recepcao: ['home', 'agenda', 'crm', 'gestao'],
 });
 

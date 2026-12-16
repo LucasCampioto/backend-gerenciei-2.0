@@ -29,6 +29,7 @@ function requiredFeatureForPath(p) {
   if (p.startsWith('/api/crm')) return 'crm';
   if (p.startsWith('/api/forms')) return 'forms';
   if (p.startsWith('/api/commercial')) return 'commercial_ai';
+  if (p.startsWith('/api/checkup')) return 'checkup';
   return null;
 }
 

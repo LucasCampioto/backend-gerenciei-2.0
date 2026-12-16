@@ -128,6 +128,7 @@ app.use('/api/campaigns', require('./routes/campaign.routes'));
 app.use('/api/public/campaigns', require('./routes/publicCampaign.routes'));
 app.use('/api/marketing', require('./routes/marketing.routes'));
 app.use('/api/home', homeRoutes);
+app.use('/api/checkup', require('./routes/checkup.routes'));
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/commercial', commercialRoutes);
 // WhatsApp cron antes de /api/internal — senão authenticateService (X-Service-Key) engole o path.

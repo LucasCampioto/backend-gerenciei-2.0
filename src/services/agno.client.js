@@ -18,6 +18,7 @@ const FEATURE_BY_PATH = {
   '/commercial/diagnosis-personalize': 'diagnosis_personalize',
   '/commercial/content-calendar': 'content_calendar',
   '/commercial/whatsapp-campaigns': 'whatsapp_campaigns',
+  '/commercial/checkup': 'checkup',
 };
 
 function getAgnoBaseUrl() {
@@ -114,6 +115,11 @@ async function commercialDirector(payload) {
   return callAgno('/commercial/director', payload);
 }
 
+/** Análise do Check-up (saúde da clínica) — sob demanda, pode demorar. */
+async function checkupAnalysis(payload) {
+  return callAgno('/commercial/checkup', payload, { timeoutMs: 60000 });
+}
+
 async function appointmentUpsells(payload) {
   return callAgno('/commercial/appointment-upsells', payload);
 }
@@ -190,6 +196,7 @@ module.exports = {
   coachConversation,
   rankClosingQueue,
   commercialDirector,
+  checkupAnalysis,
   appointmentUpsells,
   prepareLead,
   generateReactivation,
