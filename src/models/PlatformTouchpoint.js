@@ -13,6 +13,7 @@ const PLATFORM_FEATURES = [
   'whatsapp_inactive_return',
   'whatsapp_agenda_reminder',
   'whatsapp_reactivation',
+  'whatsapp_recovery',
 ];
 
 const TOUCHPOINT_ACTIONS = ['shown', 'clicked', 'captured', 'sent', 'contacted'];

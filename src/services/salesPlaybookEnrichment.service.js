@@ -1,4 +1,36 @@
-const { collectReactivationTargets } = require('./reactivation.service');
+const { buildRecoveryItems } = require('./recovery');
+
+/** Segmento antigo do playbook para cada gatilho do motor de recuperação. */
+const SEGMENT_BY_TRIGGER = {
+  due_return: 'due_return',
+  homecare_refill: 'due_return',
+  inactive: 'no_sales',
+  one_visit: 'no_sales',
+  lost_retry: 'lost',
+  stale_lead: 'stale_lead',
+  magnet_lead: 'stale_lead',
+  form_followup: 'stale_lead',
+  proposal_stalled: 'stale_lead',
+  followup_due: 'stale_lead',
+  simulation_open: 'stale_lead',
+  no_show: 'stale_lead',
+};
+
+async function loadRecoveryTargets(userId) {
+  const items = await buildRecoveryItems(userId);
+  return items
+    .filter((item) => SEGMENT_BY_TRIGGER[item.trigger])
+    .slice(0, 40)
+    .map((item) => ({
+      clientId: item.clientId,
+      name: item.name,
+      phone: item.phone,
+      segment: SEGMENT_BY_TRIGGER[item.trigger],
+      reason: item.detail,
+      daysSinceTouch: item.daysSince,
+      lastProcedure: item.procedureName || (item.lastProcedures || [])[0] || null,
+    }));
+}
 const {
   inferPatternSignals,
   filterClientFacingProcedures,
@@ -73,7 +105,7 @@ async function loadPlaybookOpsContext(userId, facts) {
     facts.topMonths || [],
     combined
   );
-  const targets = await collectReactivationTargets(userId, { limit: 40 }).catch(() => []);
+  const targets = await loadRecoveryTargets(userId).catch(() => []);
   const inactive = targets.filter((t) =>
     ['no_sales', 'due_return'].includes(t.segment)
   );

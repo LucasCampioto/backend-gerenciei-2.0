@@ -21,6 +21,12 @@ const {
 } = require('./journeyPlan.service');
 const agno = require('./agno.client');
 const aiDailyCache = require('./aiDailyCache.service');
+const {
+  formatBRL,
+  estimateExpectedValue,
+  loadTicketSignals,
+} = require('./recovery/value');
+const { RULE_ACTION_TYPES } = require('./recovery/catalog');
 
 function maskPhone(phone = '') {
   const digits = String(phone).replace(/\D/g, '');
@@ -860,90 +866,6 @@ function mapRuleItemToAction(userId, item) {
   };
 }
 
-function formatBRL(value) {
-  return Number(value || 0).toLocaleString('pt-BR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
-}
-
-// Estima o valor potencial de uma ação com base fundamentada (não é chute):
-// prioriza o ticket médio histórico do próprio cliente e, na ausência dele,
-// usa o ticket médio da clínica. Sempre devolve o "porquê" do número.
-function estimateExpectedValue({ clientTicket, clinicAvg }) {
-  if (clientTicket && clientTicket.count > 0 && clientTicket.avg > 0) {
-    const compras = `${clientTicket.count} compra${clientTicket.count === 1 ? '' : 's'}`;
-    let reason = `Baseado no ticket médio deste cliente (R$ ${formatBRL(clientTicket.avg)} em ${compras}).`;
-
-    if (clientTicket.lastValue > 0) {
-      const itemsText = (clientTicket.lastItems || []).slice(0, 2).join(' + ');
-      const dateText = clientTicket.lastSaleAt
-        ? new Date(clientTicket.lastSaleAt).toLocaleDateString('pt-BR')
-        : '';
-      reason += ` Última compra: ${itemsText ? `${itemsText} · ` : ''}R$ ${formatBRL(clientTicket.lastValue)}${dateText ? ` em ${dateText}` : ''}.`;
-    }
-
-    return { value: Math.round(clientTicket.avg), reason };
-  }
-  if (clinicAvg > 0) {
-    return {
-      value: Math.round(clinicAvg),
-      reason: `Baseado no ticket médio da clínica (R$ ${formatBRL(clinicAvg)}).`,
-    };
-  }
-  return {
-    value: 0,
-    reason: 'Sem histórico de vendas suficiente para estimar o valor.',
-  };
-}
-
-async function loadTicketSignals(userObjectId, clientIds) {
-  const [perClientRows, clinicRows] = await Promise.all([
-    clientIds.length
-      ? Sale.aggregate([
-          {
-            $match: {
-              userId: userObjectId,
-              clientId: { $in: clientIds.map((id) => new mongoose.Types.ObjectId(id)) },
-            },
-          },
-          { $sort: { createdAt: -1 } },
-          {
-            $group: {
-              _id: '$clientId',
-              avg: { $avg: '$netValue' },
-              count: { $sum: 1 },
-              lastValue: { $first: '$netValue' },
-              lastSaleAt: { $first: '$createdAt' },
-              lastItems: { $first: '$items' },
-            },
-          },
-        ])
-      : Promise.resolve([]),
-    Sale.aggregate([
-      { $match: { userId: userObjectId } },
-      { $group: { _id: null, avg: { $avg: '$netValue' } } },
-    ]),
-  ]);
-
-  const clientTicketMap = new Map(
-    perClientRows.map((row) => [
-      row._id.toString(),
-      {
-        avg: row.avg || 0,
-        count: row.count || 0,
-        lastValue: row.lastValue || 0,
-        lastSaleAt: row.lastSaleAt || null,
-        lastItems: (row.lastItems || [])
-          .map((item) => item?.procedureName)
-          .filter(Boolean),
-      },
-    ])
-  );
-  const clinicAvg = clinicRows[0]?.avg || 0;
-  return { clientTicketMap, clinicAvg };
-}
-
 // Recalcula expectedValue/expectedValueReason de TODAS as ações pendentes.
 // Garante que a soma "em risco" sempre bata com os valores exibidos por item
 // (ações antigas podem ter valores gravados por fórmulas anteriores).
@@ -992,9 +914,7 @@ async function syncClosingQueueRules(userId, { ruleQueue = null } = {}) {
   const [existingActions, clientDocs] = await Promise.all([
     CommercialAction.find({
       userId: userObjectId,
-      type: {
-        $in: ['stale_lead', 'group_d', 'form_followup', 'no_sales', 'due_return'],
-      },
+      type: { $in: RULE_ACTION_TYPES },
       status: { $in: ['pending', 'snoozed'] },
     }),
     Client.find({ _id: { $in: clientIds }, userId: userObjectId })
@@ -1054,7 +974,10 @@ async function syncClosingQueueRules(userId, { ruleQueue = null } = {}) {
   const currentKeys = new Set(
     candidates.map((item) => `${item.clientId.toString()}:${item.type}`)
   );
+  // Ações com contato registrado pela clínica não são descartadas por aqui:
+  // o resultado (agendou, não quer…) é decidido por quem fez o contato.
   const staleIds = existingActions
+    .filter((action) => !action.contactedAt)
     .filter((action) => !currentKeys.has(`${action.clientId.toString()}:${action.type}`))
     .map((action) => action._id);
   if (staleIds.length) {

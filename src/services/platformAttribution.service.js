@@ -28,9 +28,14 @@ const FEATURE_LABELS = {
   whatsapp_inactive_return: 'Retorno inativos',
   whatsapp_agenda_reminder: 'Confirmação agenda',
   whatsapp_reactivation: 'Reativação manual',
+  whatsapp_recovery: 'Recuperar vendas',
 };
 
-const WHATSAPP_FEATURES = Object.values(WHATSAPP_KIND_TO_FEATURE).concat(['whatsapp_reactivation']);
+const WHATSAPP_FEATURES = Object.values(WHATSAPP_KIND_TO_FEATURE).concat(['whatsapp_reactivation', 'whatsapp_recovery']);
+
+/** Venda só conta como recuperada se acontecer até N dias depois do contato. */
+const ATTRIBUTION_WINDOW_DAYS = 7;
+const ATTRIBUTION_WINDOW_MS = ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 function round2(n) {
   return Math.round(Number(n) * 100) / 100;
@@ -222,6 +227,72 @@ async function recordReactivationTouchpoint(userId, tenantFields, clientId, acti
   });
 }
 
+async function recordRecoveryTouchpoint(userId, tenantFields, clientId, { trigger, commercialActionId = null } = {}) {
+  if (!clientId) return null;
+  return recordTouchpoint({
+    ...tenantFields,
+    userId,
+    feature: 'whatsapp_recovery',
+    action: 'sent',
+    clientId,
+    commercialActionId,
+    meta: { trigger: trigger || null },
+  });
+}
+
+/**
+ * Vendas recuperadas pela página Recuperar vendas no período, por gatilho.
+ */
+async function getRecoveredRevenue(userId, { from, to = new Date() } = {}) {
+  const userObjectId = new mongoose.Types.ObjectId(String(userId));
+  const sales = await Sale.find({
+    userId: userObjectId,
+    isDemo: { $ne: true },
+    createdAt: { $gte: from, $lte: to },
+    'platformAttribution.feature': 'whatsapp_recovery',
+  })
+    .select('clientName netValue createdAt platformAttribution')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const touchpointIds = sales.map((s) => s.platformAttribution?.touchpointId).filter(Boolean);
+  const touchpoints = touchpointIds.length
+    ? await PlatformTouchpoint.find({ _id: { $in: touchpointIds } }).select('meta createdAt').lean()
+    : [];
+  const tpById = new Map(touchpoints.map((t) => [String(t._id), t]));
+
+  const byTrigger = new Map();
+  let total = 0;
+  for (const sale of sales) {
+    const amount = Number(sale.platformAttribution?.attributedAmount ?? sale.netValue ?? 0);
+    total += amount;
+    const tp = tpById.get(String(sale.platformAttribution?.touchpointId));
+    const trigger = tp?.meta?.trigger || 'unknown';
+    const days = tp ? Math.max(0, (new Date(sale.createdAt) - new Date(tp.createdAt)) / 86400000) : null;
+    if (!byTrigger.has(trigger)) byTrigger.set(trigger, { trigger, sales: 0, amount: 0, daysSum: 0, daysCount: 0 });
+    const row = byTrigger.get(trigger);
+    row.sales += 1;
+    row.amount += amount;
+    if (days != null) {
+      row.daysSum += days;
+      row.daysCount += 1;
+    }
+  }
+
+  return {
+    total: round2(total),
+    salesCount: sales.length,
+    byTrigger: [...byTrigger.values()]
+      .map((r) => ({
+        trigger: r.trigger,
+        sales: r.sales,
+        amount: round2(r.amount),
+        avgDaysToSale: r.daysCount ? Math.round((r.daysSum / r.daysCount) * 10) / 10 : null,
+      }))
+      .sort((a, b) => b.amount - a.amount),
+  };
+}
+
 async function resolveUpsellAttribution(userId, sale, payload) {
   const suggestionId = String(payload?.suggestionId || '').trim();
   if (!suggestionId) return null;
@@ -302,13 +373,15 @@ async function resolveOriginAttribution(userId, clientId) {
   return null;
 }
 
-async function resolveWhatsAppAttribution(userId, clientId, saleDate) {
+async function resolveWhatsAppAttribution(userId, clientId, saleDate, { features = WHATSAPP_FEATURES } = {}) {
+  const until = saleDate ? new Date(saleDate) : new Date();
+  const since = new Date(until.getTime() - ATTRIBUTION_WINDOW_MS);
   const touchpoint = await PlatformTouchpoint.findOne({
     userId,
     clientId,
-    feature: { $in: WHATSAPP_FEATURES },
+    feature: { $in: features },
     action: { $in: ['sent', 'contacted', 'clicked'] },
-    createdAt: { $lte: saleDate || new Date() },
+    createdAt: { $gte: since, $lte: until },
   })
     .sort({ createdAt: -1 })
     .lean();
@@ -351,6 +424,16 @@ async function resolveAttributionForSale(userId, sale, body = {}) {
       journey.attributedAmount = sale.netValue;
       return journey;
     }
+  }
+
+  // Contato 1 a 1 da página Recuperar vendas nos últimos 7 dias vale mais
+  // do que a origem do cadastro (que seria atribuída para sempre).
+  const recovery = await resolveWhatsAppAttribution(userId, clientId, sale.createdAt, {
+    features: ['whatsapp_recovery'],
+  });
+  if (recovery) {
+    recovery.attributedAmount = sale.netValue;
+    return recovery;
   }
 
   const origin = await resolveOriginAttribution(userId, clientId);
@@ -609,6 +692,10 @@ module.exports = {
   recordCaptureTouchpoint,
   recordWhatsAppSent,
   recordReactivationTouchpoint,
+  recordRecoveryTouchpoint,
+  getRecoveredRevenue,
+  resolveWhatsAppAttribution,
+  ATTRIBUTION_WINDOW_DAYS,
   resolveAttributionForSale,
   applyAttributionToSale,
   computeUpsellAttributedAmount,

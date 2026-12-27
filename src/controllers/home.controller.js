@@ -290,6 +290,11 @@ async function getDailyHome(req, res, next) {
 
     let { todayEvents, calendarConnected } = calendarResult;
 
+    const now = new Date();
+    const recovered = await require('../services/platformAttribution.service')
+      .getRecoveredRevenue(scopeUserId(req), { from: new Date(now.getFullYear(), now.getMonth(), 1) })
+      .catch(() => null);
+
     // Sempre sincroniza regras/valores (sem LLM). Ranking Agno só no job diário.
     const closingQueue = await buildClosingQueue(scopeUserId(req), {
       refresh: true,
@@ -448,6 +453,13 @@ async function getDailyHome(req, res, next) {
         actionQueue: (closingQueue.items.length ? closingQueue.items : ruleQueue.items).slice(0, 8),
         actionQueueCount: closingQueue.count || ruleQueue.items.length,
         dueReturnsCount: ruleQueue.dueReturnsCount,
+        // Resumo do motor de recuperação (todas as pessoas, não só as 6 do card).
+        recovery: {
+          people: ruleQueue.totalCount ?? ruleQueue.items.length,
+          expectedValue: ruleQueue.totalExpectedValue || 0,
+          recoveredThisMonth: recovered?.total || 0,
+          recoveredSalesThisMonth: recovered?.salesCount || 0,
+        },
         closingQueue: {
           items: visibleClosingItems,
           count: closingQueue.count,

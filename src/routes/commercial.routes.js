@@ -37,6 +37,7 @@ const {
   rejectSalesPlaybookAction,
   unapproveSalesPlaybookAction,
 } = require('../controllers/salesPlaybook.controller');
+const recovery = require('../controllers/recovery.controller');
 const {
   patchCommercialActionSchema,
   completeCommercialActionSchema,
@@ -69,6 +70,12 @@ router.post('/clients/:clientId/journey/advance', advanceJourney);
 router.post('/clients/:clientId/journey/move', moveJourney);
 router.post('/clients/:clientId/prepare', prepareLead);
 router.post('/director', director);
+// Recuperar vendas: quadro sem IA; mensagem só quando a clínica clica.
+router.get('/recovery', recovery.getBoard);
+router.get('/recovery/recovered', recovery.getRecovered);
+router.post('/recovery/:clientId/message', recovery.generateMessage);
+router.post('/recovery/:clientId/sent', recovery.markSent);
+router.post('/recovery/:clientId/outcome', recovery.recordOutcome);
 router.get('/reactivation/targets', reactivationTargets);
 router.post('/reactivation/generate', reactivationGenerate);
 router.post('/reactivation/:clientId/contacted', reactivationContacted);

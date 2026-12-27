@@ -1,13 +1,8 @@
 const mongoose = require('mongoose');
-const Client = require('../models/Client');
-const ClientActivity = require('../models/ClientActivity');
 const Sale = require('../models/Sale');
 const Procedure = require('../models/Procedure');
 
 const DEFAULT_RETURN_DAYS = 90;
-const LEAD_INACTIVE_DAYS = 7;
-const FORM_FOLLOWUP_DAYS = 3;
-const RECENT_CLIENT_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function normalize(value = '') {
@@ -169,13 +164,6 @@ function buildGroundedSuggestion({
   };
 }
 
-function daysAgo(n) {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - n);
-  return d;
-}
-
 function daysFrom(date, n) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -185,29 +173,6 @@ function daysFrom(date, n) {
 
 function hrefForClient(clientId) {
   return `/jornada?clientId=${clientId}`;
-}
-
-async function getLastActivityByClient(userObjectId) {
-  const rows = await ClientActivity.aggregate([
-    { $match: { userId: userObjectId } },
-    {
-      $group: {
-        _id: '$clientId',
-        lastActivityAt: { $max: '$createdAt' },
-        types: { $push: { type: '$type', createdAt: '$createdAt' } },
-      },
-    },
-  ]);
-
-  return new Map(
-    rows.map((row) => [
-      row._id.toString(),
-      {
-        lastActivityAt: row.lastActivityAt,
-        types: row.types || [],
-      },
-    ])
-  );
 }
 
 async function getLastSaleByClient(userObjectId, sales = null) {
@@ -330,182 +295,58 @@ async function getDueReturns(
     }));
 }
 
+/**
+ * Fila do "Hoje fechar": as pessoas do motor único de recuperação
+ * (services/recovery), no formato que home, digest e sincronização já usam.
+ */
 async function buildActionQueue(userId) {
-  const userObjectId = new mongoose.Types.ObjectId(userId);
+  const { buildRecoverySnapshot } = require('./recovery');
+  const { triggerMeta } = require('./recovery/catalog');
+  const { items, data } = await buildRecoverySnapshot(userId);
 
-  // Uma única varredura de vendas alimenta last-sale e due-returns.
-  const [clients, lastActivityMap, sales, procedures] = await Promise.all([
-    Client.find({ userId: userObjectId }).lean(),
-    getLastActivityByClient(userObjectId),
-    Sale.find({
-      userId: userObjectId,
-      clientId: { $exists: true, $ne: null },
-    })
-      .select('clientId clientName clientPhone items createdAt')
-      .sort({ createdAt: -1 })
-      .lean(),
-    Procedure.find({ userId: userObjectId })
-      .select('_id name returnAfterDays compatibleWith category value')
-      .lean(),
-  ]);
+  const lastSaleMap = await getLastSaleByClient(null, data.sales);
+  const procedureSignals = buildProcedureSignals(data.sales);
 
-  const [lastSaleMap, dueReturns] = await Promise.all([
-    getLastSaleByClient(userObjectId, sales),
-    getDueReturns(userId, { withinDays: 14, sales, procedures }),
-  ]);
-  const procedureSignals = buildProcedureSignals(sales);
-
-  const items = [];
-  const leadCutoff = daysAgo(LEAD_INACTIVE_DAYS);
-  const formCutoff = daysAgo(FORM_FOLLOWUP_DAYS);
-
-  for (const client of clients) {
-    const clientId = client._id.toString();
-    const activity = lastActivityMap.get(clientId);
-    const lastSale = lastSaleMap.get(clientId);
-    const touchDates = [
-      activity?.lastActivityAt,
-      lastSale?.lastSaleAt,
-      client.updatedAt,
-      client.createdAt,
-    ].filter(Boolean).map((value) => new Date(value));
-    const lastTouch = touchDates.length
-      ? new Date(Math.max(...touchDates.map((date) => date.getTime())))
-      : null;
-    const lastVisitDays = daysSince(lastSale?.lastSaleAt);
-    const lastProcedures = (lastSale?.lastItems || [])
-      .map((item) => item.procedureName)
-      .filter(Boolean);
+  const queue = items.slice(0, 50).map((item) => {
     const salesAdvice = buildGroundedSuggestion({
-      lastSale,
-      procedures,
+      lastSale: lastSaleMap.get(item.clientId),
+      procedures: data.procedures,
       signals: procedureSignals,
     });
-    const context = {
-      lastVisitAt: lastSale?.lastSaleAt || null,
-      lastProcedures,
+    return {
+      clientId: item.clientId,
+      clientName: item.name,
+      phone: item.phone,
+      reason: item.detail,
+      priority: item.priority,
+      suggestedAction: triggerMeta(item.trigger)?.actionLabel || 'Entrar em contato',
+      href: hrefForClient(item.clientId),
+      type: item.trigger,
+      dueDate: item.dueDate || null,
+      expectedValue: item.expectedValue || 0,
+      expectedValueReason: item.expectedValueReason || '',
+      lastVisitAt: item.lastVisitAt || null,
+      lastProcedures: item.lastProcedures || [],
       salesSuggestion: salesAdvice.suggestion,
       salesSuggestionReason: salesAdvice.reason,
     };
+  });
 
-    if (client.category === 'lead' && lastTouch && new Date(lastTouch) < leadCutoff) {
-      const days = Math.floor((Date.now() - new Date(lastTouch).getTime()) / (24 * 60 * 60 * 1000));
-      items.push({
-        clientId,
-        clientName: client.name,
-        phone: client.phone,
-        reason: lastSale
-          ? `Lead sem contato há ${days} dias`
-          : `Lead sem contato há ${days} dias · nunca apareceu (inativo)`,
-        priority: 90,
-        suggestedAction: 'Registrar contato',
-        href: hrefForClient(clientId),
-        type: 'stale_lead',
-        ...context,
-      });
-    }
-
-    // Cliente inativa pode estar defasada. Uma venda/visita nos
-    // últimos 90 dias prova atividade recente e não deve gerar reativação.
-    if (
-      client.clientGroup === 'cliente_inativa'
-      && (lastVisitDays === null || lastVisitDays >= RECENT_CLIENT_DAYS)
-    ) {
-      items.push({
-        clientId,
-        clientName: client.name,
-        phone: client.phone,
-        reason: lastSale
-          ? `Cliente inativa · última visita há ${lastVisitDays} dias`
-          : 'Cliente nunca apareceu (inativa)',
-        priority: 80,
-        suggestedAction: 'Reativar ou registrar motivo',
-        href: hrefForClient(clientId),
-        type: 'cliente_inativa',
-        ...context,
-      });
-    }
-
-    if (activity?.types?.length) {
-      const formResponses = activity.types
-        .filter((t) => t.type === 'form_response')
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
-      if (formResponses.length > 0) {
-        const latestForm = formResponses[0];
-        const laterContact = activity.types.some(
-          (t) =>
-            (t.type === 'contact' || t.type === 'note') &&
-            new Date(t.createdAt) > new Date(latestForm.createdAt)
-        );
-
-        if (!laterContact && new Date(latestForm.createdAt) >= formCutoff) {
-          items.push({
-            clientId,
-            clientName: client.name,
-            phone: client.phone,
-            reason: 'Formulário respondido sem follow-up',
-            priority: 85,
-            suggestedAction: 'Entrar em contato',
-            href: hrefForClient(clientId),
-            type: 'form_followup',
-            ...context,
-          });
-        }
-      }
-    }
-
-    if (!lastSale && client.category === 'cliente') {
-      items.push({
-        clientId,
-        clientName: client.name,
-        phone: client.phone,
-        reason: 'Cliente sem vendas registradas',
-        priority: 40,
-        suggestedAction: 'Registrar venda',
-        href: `/vendas?clientId=${clientId}`,
-        type: 'no_sales',
-        ...context,
-      });
-    }
-  }
-
-  for (const ret of dueReturns) {
-    const salesAdvice = buildGroundedSuggestion({
-      lastSale: lastSaleMap.get(ret.clientId),
-      procedures,
-      signals: procedureSignals,
-    });
-    items.push({
-      clientId: ret.clientId,
-      clientName: ret.clientName,
-      phone: ret.phone,
-      reason: ret.overdue
-        ? `Retorno atrasado: ${ret.procedureName}`
-        : `Retorno devido: ${ret.procedureName}`,
-      priority: ret.overdue ? 95 : 70,
-      suggestedAction: 'Agendar retorno / WhatsApp',
-      href: hrefForClient(ret.clientId),
-      type: 'due_return',
-      dueDate: ret.dueDate,
-      lastVisitAt: ret.lastSaleAt || null,
-      lastProcedures: [ret.procedureName].filter(Boolean),
-      salesSuggestion: salesAdvice.suggestion,
-      salesSuggestionReason: salesAdvice.reason,
-    });
-  }
-
-  const deduped = [];
-  const seen = new Set();
-  for (const item of items.sort((a, b) => b.priority - a.priority)) {
-    const key = `${item.clientId}:${item.type}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(item);
-  }
+  const dueReturns = items
+    .filter((item) => item.trigger === 'due_return')
+    .map((item) => ({
+      clientId: item.clientId,
+      clientName: item.name,
+      phone: item.phone,
+      procedureName: item.procedureName,
+      dueDate: item.dueDate,
+      overdue: item.status === 'overdue',
+    }));
 
   return {
-    items: deduped.slice(0, 50),
+    items: queue,
+    totalCount: items.length,
+    totalExpectedValue: items.reduce((sum, item) => sum + (item.expectedValue || 0), 0),
     dueReturnsCount: dueReturns.length,
     dueReturns: dueReturns.slice(0, 30),
   };

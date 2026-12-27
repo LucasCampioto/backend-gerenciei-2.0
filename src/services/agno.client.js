@@ -11,6 +11,7 @@ const FEATURE_BY_PATH = {
   '/commercial/appointment-upsells': 'appointment_upsells',
   '/commercial/prepare-lead': 'prepare_lead',
   '/commercial/reactivation': 'reactivation',
+  '/commercial/recovery-message': 'recovery_message',
   '/commercial/campaign-themes': 'campaign_themes',
   '/commercial/campaign': 'campaign',
   '/commercial/campaign-quiz': 'campaign_quiz',
@@ -137,6 +138,11 @@ async function generateReactivation(payload) {
   return callAgno('/commercial/reactivation', payload, { timeoutMs: 45000 });
 }
 
+/** Uma mensagem para uma pessoa (gerada só quando a clínica clica). */
+async function generateRecoveryMessage(payload) {
+  return callAgno('/commercial/recovery-message', payload, { timeoutMs: 15000 });
+}
+
 async function suggestCampaignThemes(payload) {
   return callAgno('/commercial/campaign-themes', payload, { timeoutMs: 45000 });
 }
@@ -206,6 +212,7 @@ module.exports = {
   appointmentUpsells,
   prepareLead,
   generateReactivation,
+  generateRecoveryMessage,
   suggestCampaignThemes,
   suggestTopicCorrelations,
   generateCampaign,

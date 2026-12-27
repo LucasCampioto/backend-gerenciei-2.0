@@ -48,3 +48,28 @@ test('WHATSAPP_KIND_TO_FEATURE maps known kinds', () => {
 test('round2 rounds to two decimals', () => {
   assert.equal(round2(10.126), 10.13);
 });
+
+test('resolveWhatsAppAttribution only considers contacts up to 7 days before the sale', async () => {
+  const PlatformTouchpoint = require('../models/PlatformTouchpoint');
+  const { resolveWhatsAppAttribution, ATTRIBUTION_WINDOW_DAYS } = require('./platformAttribution.service');
+  const original = PlatformTouchpoint.findOne;
+  const saleDate = new Date('2026-12-20T12:00:00Z');
+  // Simula o banco: devolve o contato só se a data estiver dentro do filtro.
+  const fakeDb = (contactDate) => (query) => {
+    const { $gte, $lte } = query.createdAt;
+    const hit = contactDate >= $gte && contactDate <= $lte ? { _id: 'tp1', feature: 'whatsapp_recovery' } : null;
+    return { sort: () => ({ lean: async () => hit }) };
+  };
+  try {
+    assert.equal(ATTRIBUTION_WINDOW_DAYS, 7);
+    PlatformTouchpoint.findOne = fakeDb(new Date('2026-12-15T12:00:00Z')); // 5 dias antes
+    const inside = await resolveWhatsAppAttribution('u1', 'c1', saleDate);
+    assert.equal(inside.feature, 'whatsapp_recovery');
+
+    PlatformTouchpoint.findOne = fakeDb(new Date('2026-12-10T12:00:00Z')); // 10 dias antes
+    const outside = await resolveWhatsAppAttribution('u1', 'c1', saleDate);
+    assert.equal(outside, null);
+  } finally {
+    PlatformTouchpoint.findOne = original;
+  }
+});

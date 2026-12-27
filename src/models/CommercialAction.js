@@ -117,12 +117,30 @@ const commercialActionSchema = new mongoose.Schema({
   },
   outcome: {
     type: String,
-    enum: ['won', 'lost', 'contacted', 'no_answer', null],
+    enum: ['won', 'lost', 'contacted', 'no_answer', 'scheduled', null],
     default: null,
   },
   realizedRevenue: {
     type: Number,
     default: 0,
+  },
+  // Recuperar vendas: contato registrado pelo botão "Enviar" do painel.
+  contactedAt: {
+    type: Date,
+    default: null,
+  },
+  contactCount: {
+    type: Number,
+    default: 0,
+  },
+  noAnswerCount: {
+    type: Number,
+    default: 0,
+  },
+  outcomeReason: {
+    type: String,
+    trim: true,
+    default: '',
   },
   snoozedUntil: {
     type: Date,
