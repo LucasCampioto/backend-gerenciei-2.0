@@ -676,6 +676,7 @@ module.exports = {
   recordWhatsAppSent,
   recordRecoveryTouchpoint,
   getRecoveredRevenue,
+  parseDateRange,
   resolveWhatsAppAttribution,
   ATTRIBUTION_WINDOW_DAYS,
   resolveAttributionForSale,

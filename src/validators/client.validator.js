@@ -20,6 +20,11 @@ const clientSchema = Joi.object({
     .allow(null, '')
     .optional(),
   leadSourceOther: Joi.string().allow('').optional(),
+  birthDate: Joi.string()
+    .pattern(/^\d{4}-\d{2}-\d{2}$/)
+    .allow('', null)
+    .optional()
+    .messages({ 'string.pattern.base': 'Data de nascimento inválida' }),
 }).custom((value, helpers) => {
   if (value.leadSource === 'outros' && !value.leadSourceOther?.trim()) {
     return helpers.error('any.custom', {

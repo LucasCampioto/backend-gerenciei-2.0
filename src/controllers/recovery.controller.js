@@ -5,7 +5,7 @@ const {
   markRecoverySent,
   recordRecoveryOutcome,
 } = require('../services/recovery');
-const { getRecoveredRevenue } = require('../services/platformAttribution.service');
+const { getRecoveredRevenue, parseDateRange } = require('../services/platformAttribution.service');
 
 function startOfMonth(date = new Date()) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -75,9 +75,12 @@ const recordOutcome = handle((req) =>
 
 /** GET /api/commercial/recovery/recovered?from=&to= — vendas recuperadas por gatilho. */
 const getRecovered = handle((req) => {
-  const from = req.query.from ? new Date(req.query.from) : startOfMonth();
-  const to = req.query.to ? new Date(req.query.to) : new Date();
-  return getRecoveredRevenue(scopeUserId(req), { from, to });
+  // Mesmo tratamento de datas do relatório de impacto (fim do dia incluso).
+  const range = parseDateRange(req.query.from, req.query.to);
+  return getRecoveredRevenue(scopeUserId(req), {
+    from: range.$gte || startOfMonth(),
+    to: range.$lte || new Date(),
+  });
 });
 
 module.exports = {

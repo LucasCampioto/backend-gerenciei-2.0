@@ -13,6 +13,13 @@ const {
 } = require('../utils/phoneMatch');
 const { findClientByNormalizedName } = require('../utils/nameMatch');
 
+/** "YYYY-MM-DD" → Date à meia-noite UTC; vazio → null. */
+function parseBirthDate(value) {
+  if (!value) return null;
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function formatClient(client) {
   const obj = client.toObject ? client.toObject() : client;
   const createdAt = obj.createdAt ?? client.createdAt;
@@ -30,6 +37,7 @@ function formatClient(client) {
     noReturnReason: obj.noReturnReason ?? '',
     leadSource: obj.leadSource ?? null,
     leadSourceOther: obj.leadSourceOther ?? '',
+    birthDate: obj.birthDate ? new Date(obj.birthDate).toISOString().slice(0, 10) : null,
     sourceFormId: obj.sourceFormId ? obj.sourceFormId.toString() : null,
     photoConsentAt: obj.photoConsentAt
       ? (obj.photoConsentAt instanceof Date ? obj.photoConsentAt.toISOString() : obj.photoConsentAt)
@@ -63,7 +71,7 @@ async function getAllClients(req, res, next) {
 
 async function createClient(req, res, next) {
   try {
-    const { name, phone, category, isNewClient, clientGroup, noReturnReason, leadSource, leadSourceOther } = req.body;
+    const { name, phone, category, isNewClient, clientGroup, noReturnReason, leadSource, leadSourceOther, birthDate } = req.body;
 
     if (!isValidBrazilianPhone(phone)) {
       return res.status(400).json({
@@ -103,6 +111,7 @@ async function createClient(req, res, next) {
       leadSource: leadSource || null,
       leadSourceOther: leadSource === 'outros' ? (leadSourceOther || '').trim() : '',
       convertedAt: category === 'cliente' ? new Date() : null,
+      birthDate: parseBirthDate(birthDate),
     });
 
     await client.save();
@@ -129,7 +138,7 @@ async function createClient(req, res, next) {
 async function updateClient(req, res, next) {
   try {
     const { id } = req.params;
-    const { name, phone, category, isNewClient, clientGroup, noReturnReason, leadSource, leadSourceOther } = req.body;
+    const { name, phone, category, isNewClient, clientGroup, noReturnReason, leadSource, leadSourceOther, birthDate } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -186,6 +195,8 @@ async function updateClient(req, res, next) {
       leadSource: leadSource || null,
       leadSourceOther: leadSource === 'outros' ? (leadSourceOther || '').trim() : '',
     };
+    // Só altera a data de nascimento quando o formulário manda o campo.
+    if (birthDate !== undefined) updateData.birthDate = parseBirthDate(birthDate);
 
     if (clientGroup !== undefined && clientGroup !== existing.clientGroup) {
       await logActivity({

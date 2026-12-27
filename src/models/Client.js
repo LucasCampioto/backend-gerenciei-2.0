@@ -22,6 +22,11 @@ const clientSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  // Data de nascimento (meia-noite UTC). Alimenta o gatilho de aniversário.
+  birthDate: {
+    type: Date,
+    default: null,
+  },
   category: {
     type: String,
     enum: ['lead', 'cliente'],
