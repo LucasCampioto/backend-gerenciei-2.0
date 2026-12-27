@@ -7,7 +7,6 @@ const {
 const mongoose = require('mongoose');
 const Sale = require('../models/Sale');
 const User = require('../models/User');
-const DailyBriefing = require('../models/DailyBriefing');
 const { getEvents } = require('../services/googleCalendar.service');
 const { buildActionQueue } = require('../services/actionQueue.service');
 const features = require('../config/features');
@@ -256,7 +255,6 @@ async function getDailyHome(req, res, next) {
       typeof req.query?.createdByUserId === 'string'
         ? req.query.createdByUserId.trim()
         : null;
-    const userObjectId = new mongoose.Types.ObjectId(scopeUserId(req));
 
     const user = await User.findById(req.userId)
       .select('googleCalendarConnected googleCalendarId name')
@@ -395,21 +393,7 @@ async function getDailyHome(req, res, next) {
       director = { ...director, fromCache: true };
     }
 
-    // Persiste briefing rule-based só se mudou.
-    const existingBriefing = await DailyBriefing.findOne({
-      userId: userObjectId,
-      date: todayKey,
-    }).lean();
     const nextItems = briefingItems.slice(0, 4);
-    const sameItems = existingBriefing
-      && JSON.stringify(existingBriefing.items || []) === JSON.stringify(nextItems);
-    if (!sameItems) {
-      await DailyBriefing.findOneAndUpdate(
-        { userId: userObjectId, date: todayKey },
-        { $set: { items: nextItems } },
-        { upsert: true, new: true }
-      );
-    }
 
     const campaignService = require('../services/whatsappCampaign.service');
     let whatsappCampaigns = { dateKey: todayKey, pendingCount: 0, items: [] };
