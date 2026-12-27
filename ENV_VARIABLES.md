@@ -167,7 +167,6 @@ Automações plataforma → clínicas (cron):
 - Resumo manhã 8:45 BRT, fim do dia 20:00 BRT e resumo da semana domingo 11:00 BRT
 - **Desligado em produção por padrão.** Só roda com `PLATFORM_DIGESTS_ENABLED=1` ou com `WHATSAPP_LOCAL_CRON=1` (dev).
 - Cron local (`WHATSAPP_LOCAL_CRON`) ou `POST /api/internal/whatsapp/process-platform-digests` + `X-Cron-Secret` (ainda respeita o flag acima)
-- Com `TYXTER_PLATFORM_PHONE_NUMBER_ID` + `TYXTER_API_KEY`, o **Resumo da manhã** envia template Meta NAMED via Tyxter (`resumo_manha_agenda` / `resumo_manha_livre`). Criar/submeter: `node scripts/tyxter-create-morning-templates.js`.
 
 ## E-mail (Resend)
 

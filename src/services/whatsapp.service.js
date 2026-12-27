@@ -150,13 +150,10 @@ function mergeFunnelTemplates(stored) {
 }
 
 function serializeSettings(settings) {
-  const provider = settings.provider === 'tyxter' ? 'tyxter' : 'wame';
   return {
     status: settings.status,
     connectedPhone: settings.connectedPhone || '',
-    provider,
     hasInstanceKey: Boolean(resolveInstanceKey(settings)),
-    tyxterPhoneNumberId: settings.tyxterPhoneNumberId || '',
     remindersEnabled: Boolean(settings.remindersEnabled),
     messageTemplate: settings.messageTemplate || WhatsAppSettings.DEFAULT_TEMPLATE,
     defaultTemplate: WhatsAppSettings.DEFAULT_TEMPLATE,
@@ -185,14 +182,9 @@ function serializeSettings(settings) {
 
 async function getSettings(userId) {
   const settings = await getOrCreateSettings(userId);
-  const provider = settings.provider === 'tyxter' ? 'tyxter' : 'wame';
-  const configured =
-    provider === 'tyxter'
-      ? Boolean(settings.tyxterPhoneNumberId)
-      : Boolean(resolveInstanceKey(settings));
   return {
     ...serializeSettings(settings),
-    configured,
+    configured: Boolean(resolveInstanceKey(settings)),
   };
 }
 
@@ -359,26 +351,6 @@ async function syncStatusFromWame(settings) {
 
 async function connect(userId) {
   const settings = await getOrCreateSettings(userId);
-  if (settings.provider === 'tyxter') {
-    const tyxterService = require('./tyxter.service');
-    if (!settings.tyxterPhoneNumberId) {
-      const err = new Error(
-        'Vincule um número Tyxter (POST /api/tyxter/phones/bind) antes de conectar. Meta: https://tyxter.com/connect-whatsapp'
-      );
-      err.statusCode = 409;
-      err.code = 'TYXTER_PHONE_MISSING';
-      throw err;
-    }
-    const synced = await tyxterService.syncPhoneStatus(userId);
-    const fresh = await getOrCreateSettings(userId);
-    return {
-      ...serializeSettings(fresh),
-      qr: null,
-      metaConnectUrl: 'https://tyxter.com/connect-whatsapp',
-      tyxter: synced,
-    };
-  }
-
   const instanceKey = assertTenantConfigured(settings);
   const info = await wame.connectInstance(instanceKey);
   if (info.status === 'connected') {
@@ -398,28 +370,6 @@ async function connect(userId) {
 
 async function getStatus(userId) {
   const settings = await getOrCreateSettings(userId);
-  if (settings.provider === 'tyxter') {
-    try {
-      const tyxterService = require('./tyxter.service');
-      await tyxterService.syncPhoneStatus(userId);
-      const fresh = await getOrCreateSettings(userId);
-      return {
-        ...serializeSettings(fresh),
-        qr: null,
-        providerError: null,
-        configured: Boolean(fresh.tyxterPhoneNumberId),
-        metaConnectUrl: 'https://tyxter.com/connect-whatsapp',
-      };
-    } catch (error) {
-      return {
-        ...serializeSettings(settings),
-        qr: null,
-        providerError: error.message,
-        configured: Boolean(settings.tyxterPhoneNumberId),
-      };
-    }
-  }
-
   try {
     assertTenantConfigured(settings);
   } catch (error) {
@@ -442,15 +392,13 @@ async function getStatus(userId) {
 
 async function disconnect(userId) {
   const settings = await getOrCreateSettings(userId);
-  if (settings.provider !== 'tyxter') {
-    const instanceKey = resolveInstanceKey(settings);
-    try {
-      if (instanceKey) {
-        await wame.disconnectInstance(instanceKey);
-      }
-    } catch (error) {
-      console.warn('[whatsapp] disconnect WAME:', error.message);
+  const instanceKey = resolveInstanceKey(settings);
+  try {
+    if (instanceKey) {
+      await wame.disconnectInstance(instanceKey);
     }
+  } catch (error) {
+    console.warn('[whatsapp] disconnect WAME:', error.message);
   }
   settings.status = 'disconnected';
   settings.connectedPhone = '';
@@ -490,23 +438,12 @@ async function matchClientForEvent(userId, summary) {
 
 async function sendTestMessage(userId, { phone, nome } = {}) {
   const settings = await getOrCreateSettings(userId);
-  const useTyxter = settings.provider === 'tyxter';
-
-  let synced = settings;
-  if (!useTyxter) {
-    assertTenantConfigured(settings);
-    ({ settings: synced } = await syncStatusFromWame(settings));
-  } else {
-    const tyxterService = require('./tyxter.service');
-    await tyxterService.syncPhoneStatus(userId);
-    synced = await getOrCreateSettings(userId);
-  }
+  const instanceKey = assertTenantConfigured(settings);
+  const { settings: synced } = await syncStatusFromWame(settings);
 
   if (synced.status !== 'connected') {
     const err = new Error(
-      useTyxter
-        ? 'WhatsApp Tyxter desconectado. Vincule um número Meta ativo em /api/tyxter/phones/bind.'
-        : 'WhatsApp desconectado. Reconecte via QR Code em Conexão antes de enviar um teste.'
+      'WhatsApp desconectado. Reconecte via QR Code em Conexão antes de enviar um teste.'
     );
     err.statusCode = 409;
     err.code = 'WHATSAPP_NOT_CONNECTED';
@@ -540,23 +477,12 @@ async function sendTestMessage(userId, { phone, nome } = {}) {
   });
 
   try {
-    if (useTyxter) {
-      const tyxterService = require('./tyxter.service');
-      await tyxterService.sendClinicText(userId, {
-        to: targetPhone,
-        body: message,
-        metadata: { kind: 'test' },
-      });
-    } else {
-      await wame.sendText(targetPhone, message, resolveInstanceKey(synced));
-    }
+    await wame.sendText(targetPhone, message, instanceKey);
   } catch (error) {
-    if (error.code === 'WAME_NOT_CONNECTED' || error.code === 'TYXTER_NOT_CONNECTED') {
+    if (error.code === 'WAME_NOT_CONNECTED') {
       await markDisconnected(synced);
       const err = new Error(
-        useTyxter
-          ? 'WhatsApp Tyxter desconectou. Reassocie o número e tente de novo.'
-          : 'WhatsApp desconectou. Reconecte via QR Code em Conexão e tente de novo.'
+        'WhatsApp desconectou. Reconecte via QR Code em Conexão e tente de novo.'
       );
       err.statusCode = 409;
       err.code = 'WHATSAPP_NOT_CONNECTED';
@@ -580,7 +506,6 @@ async function sendTestMessage(userId, { phone, nome } = {}) {
     sent: true,
     phone: wame.toInternationalPhone(targetPhone),
     message,
-    provider: useTyxter ? 'tyxter' : 'wame',
   };
 }
 

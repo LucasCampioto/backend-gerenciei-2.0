@@ -49,16 +49,6 @@ app.post(
   },
 );
 
-/** Tyxter webhook — HMAC sobre o corpo bruto (tyxter-webhook-signature). */
-const { webhook: tyxterWebhookHandler } = require('./controllers/tyxter.controller');
-app.post(
-  '/api/webhooks/tyxter',
-  express.raw({ type: 'application/json' }),
-  (req, res) => {
-    void tyxterWebhookHandler(req, res);
-  },
-);
-
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -107,7 +97,6 @@ const commercialRoutes = require('./routes/commercial.routes');
 const internalRoutes = require('./routes/internal.routes');
 const whatsappRoutes = require('./routes/whatsapp.routes');
 const whatsappCronRoutes = require('./routes/whatsappCron.routes');
-const tyxterRoutes = require('./routes/tyxter.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const adminSimulationRoutes = require('./routes/adminSimulation.routes');
 const demoRoutes = require('./routes/demo.routes');
@@ -147,9 +136,7 @@ app.use('/api/commercial', commercialRoutes);
 app.use('/api/internal/whatsapp', whatsappCronRoutes);
 app.use('/api/internal', internalRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
-app.use('/api/tyxter', tyxterRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
-app.use('/api/platform-admin', require('./routes/platformAdmin.routes'));
 app.use('/api/admin', adminSimulationRoutes);
 // Demo pública antes dos routers /api com authenticate (senão vira 401 genérico).
 app.use('/api/demo', demoRoutes);

@@ -33,8 +33,7 @@
     "multer-s3": "^3.0.1",
     "pdf-lib": "^1.17.1",
     "resend": "^6.17.2",
-    "stripe": "^17.7.0",
-    "tyxter": "^0.13.0"
+    "stripe": "^17.7.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.11"
