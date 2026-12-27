@@ -118,13 +118,31 @@ async function processDueOutbox({ limit = MAX_BATCH } = {}) {
     processed += 1;
 
     const settings = await WhatsAppSettings.findOne({ userId: item.userId })
-      .select('+wameInstanceKey status')
+      .select('+wameInstanceKey status provider tyxterPhoneNumberId')
       .lean();
+    const useTyxter = settings?.provider === 'tyxter';
     const instanceKey = String(settings?.wameInstanceKey || '').trim();
+    const tyxterPhoneId = String(settings?.tyxterPhoneNumberId || '').trim();
 
-    if (!settings || settings.status !== 'connected' || !instanceKey) {
+    if (!settings || settings.status !== 'connected') {
       item.status = 'skipped';
-      item.error = !instanceKey ? 'wame_not_configured' : 'whatsapp_not_connected';
+      item.error = 'whatsapp_not_connected';
+      item.lockedAt = null;
+      await item.save();
+      skipped += 1;
+      continue;
+    }
+    if (useTyxter && !tyxterPhoneId) {
+      item.status = 'skipped';
+      item.error = 'tyxter_not_configured';
+      item.lockedAt = null;
+      await item.save();
+      skipped += 1;
+      continue;
+    }
+    if (!useTyxter && !instanceKey) {
+      item.status = 'skipped';
+      item.error = 'wame_not_configured';
       item.lockedAt = null;
       await item.save();
       skipped += 1;
@@ -160,13 +178,33 @@ async function processDueOutbox({ limit = MAX_BATCH } = {}) {
     }
 
     try {
-      await wame.sendText(item.phone, item.message, instanceKey);
+      if (useTyxter) {
+        const tyxterService = require('./tyxter.service');
+        await tyxterService.sendClinicText(item.userId, {
+          to: item.phone,
+          body: item.message,
+          metadata: {
+            outbox_id: String(item._id),
+            kind: item.kind || '',
+          },
+          idempotencyKey: `outbox_${item._id}`,
+        });
+      } else {
+        await wame.sendText(item.phone, item.message, instanceKey);
+      }
       item.status = 'sent';
       item.sentAt = new Date();
       item.error = '';
       item.lockedAt = null;
       await item.save();
       sent += 1;
+
+      try {
+        const { recordWhatsAppSent } = require('./platformAttribution.service');
+        await recordWhatsAppSent(item);
+      } catch {
+        /* ignore touchpoint errors */
+      }
 
       if (item.campaignId) {
         await mongooseBumpCampaignStat(item.campaignId, 'sent');
@@ -177,7 +215,7 @@ async function processDueOutbox({ limit = MAX_BATCH } = {}) {
       item.lockedAt = null;
       await item.save();
       failed += 1;
-      if (error.code === 'WAME_NOT_CONNECTED') {
+      if (error.code === 'WAME_NOT_CONNECTED' || error.code === 'TYXTER_NOT_CONNECTED') {
         await WhatsAppSettings.updateOne(
           { userId: item.userId },
           { $set: { status: 'disconnected', connectedPhone: '', lastQr: '' } }

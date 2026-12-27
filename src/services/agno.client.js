@@ -7,6 +7,7 @@ const FEATURE_BY_PATH = {
   '/commercial/conversation': 'conversation',
   '/commercial/closing-queue': 'closing_queue',
   '/commercial/director': 'director',
+  '/commercial/winning-months-playbook': 'winning_months_playbook',
   '/commercial/appointment-upsells': 'appointment_upsells',
   '/commercial/prepare-lead': 'prepare_lead',
   '/commercial/reactivation': 'reactivation',
@@ -115,6 +116,10 @@ async function commercialDirector(payload) {
   return callAgno('/commercial/director', payload);
 }
 
+async function winningMonthsPlaybook(payload) {
+  return callAgno('/commercial/winning-months-playbook', payload, { timeoutMs: 60000 });
+}
+
 /** Análise do Check-up (saúde da clínica) — sob demanda, pode demorar. */
 async function checkupAnalysis(payload) {
   return callAgno('/commercial/checkup', payload, { timeoutMs: 60000 });
@@ -196,6 +201,7 @@ module.exports = {
   coachConversation,
   rankClosingQueue,
   commercialDirector,
+  winningMonthsPlaybook,
   checkupAnalysis,
   appointmentUpsells,
   prepareLead,

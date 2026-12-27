@@ -113,11 +113,46 @@ const saleSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  platformAttribution: {
+    feature: { type: String, default: null },
+    confidence: { type: String, enum: ['high', 'medium'], default: 'high' },
+    touchpointId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PlatformTouchpoint',
+      default: null,
+    },
+    suggestionId: { type: String, default: null },
+    campaignId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Campaign',
+      default: null,
+    },
+    formId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Form',
+      default: null,
+    },
+    outboxId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WhatsAppOutbox',
+      default: null,
+    },
+    attributedProcedureIds: {
+      type: [mongoose.Schema.Types.ObjectId],
+      default: () => [],
+    },
+    attributedAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+  },
 }, {
   timestamps: true
 });
 
 saleSchema.index({ createdAt: 1 });
+saleSchema.index({ userId: 1, 'platformAttribution.feature': 1, createdAt: -1 });
 
 saleSchema.plugin(organizationScopePlugin);
 

@@ -1,8 +1,11 @@
 /**
- * Cron local de lembretes WhatsApp — só para teste/dev.
- * Ative com WHATSAPP_LOCAL_CRON=1. Em produção use cron externo no endpoint.
+ * Cron local de lembretes WhatsApp + digests da plataforma — só para teste/dev.
+ * Ative com WHATSAPP_LOCAL_CRON=1. Em produção use cron externo nos endpoints.
  */
 const whatsappService = require('../services/whatsapp.service');
+const {
+  processPlatformDigests,
+} = require('../services/platformClinicDigest.service');
 
 const DEFAULT_INTERVAL_MS = 60_000;
 
@@ -17,7 +20,24 @@ function intervalMs() {
   return DEFAULT_INTERVAL_MS;
 }
 
-async function tick() {
+function summarizeDigestRun(data) {
+  if (!data || data.skipped) {
+    return `digestsSkipped=${data?.reason || 'unknown'}`;
+  }
+  const ran = Array.isArray(data.ran) ? data.ran : [];
+  if (ran.length === 0) {
+    return `digestsRan=0 dateKey=${data.dateKey || ''}`;
+  }
+  const parts = ran.map((row) => {
+    if (row.skipped) return `${row.id}:skipped(${row.reason || ''})`;
+    const sent = row.sent ?? row.ok ?? 0;
+    const failed = row.failed ?? 0;
+    return `${row.id}:sent=${sent}/failed=${failed}`;
+  });
+  return `digestsRan=${ran.length} [${parts.join('; ')}]`;
+}
+
+async function tickReminders() {
   try {
     const data = await whatsappService.processReminders();
     const sent = (data.results || []).reduce((sum, row) => sum + (row.sent || 0), 0);
@@ -32,8 +52,22 @@ async function tick() {
         `simQueued=${sim.queued || 0} noShowQueued=${noshow.queued || 0} inactiveQueued=${inactive.queued || 0}`
     );
   } catch (error) {
-    console.warn('[whatsapp-cron] falha:', error.message);
+    console.warn('[whatsapp-cron] falha reminders:', error.message);
   }
+}
+
+async function tickPlatformDigests() {
+  try {
+    const data = await processPlatformDigests(new Date());
+    console.log(`[whatsapp-cron] ${summarizeDigestRun(data)}`);
+  } catch (error) {
+    console.warn('[whatsapp-cron] falha digests:', error.message);
+  }
+}
+
+async function tick() {
+  await tickReminders();
+  await tickPlatformDigests();
 }
 
 function startWhatsAppRemindersCron() {
@@ -43,7 +77,7 @@ function startWhatsAppRemindersCron() {
 
   const ms = intervalMs();
   console.log(
-    `[whatsapp-cron] ativo — consultando agenda a cada ${Math.round(ms / 1000)}s`
+    `[whatsapp-cron] ativo — reminders + platform digests a cada ${Math.round(ms / 1000)}s`
   );
 
   // Primeira passagem após 5s (dá tempo do Mongo estabilizar).

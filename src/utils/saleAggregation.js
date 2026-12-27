@@ -48,6 +48,18 @@ function buildSaleItemsAllocationStages() {
                       0,
                     ],
                   },
+                  commissionValueAllocated: {
+                    $cond: [
+                      { $gt: ['$itemsGrossTotal', 0] },
+                      {
+                        $multiply: [
+                          { $ifNull: ['$commissionValue', 0] },
+                          { $divide: ['$$item.totalValue', '$itemsGrossTotal'] },
+                        ],
+                      },
+                      0,
+                    ],
+                  },
                 },
               ],
             },

@@ -33,6 +33,7 @@ const clientActivitySchema = new mongoose.Schema({
       'qualification',
       'simulation',
       'stage_change',
+      'whatsapp_inbound',
     ],
     required: true,
   },

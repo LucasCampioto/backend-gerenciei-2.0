@@ -22,6 +22,9 @@ const {
 } = require('../controllers/clientReports.controller');
 const { getBusinessHealth } = require('../controllers/businessHealth.controller');
 const { getSourceFunnel } = require('../controllers/sourceFunnel.controller');
+const { getPlatformImpact } = require('../controllers/platformImpact.controller');
+const { getPeriodMonthCompare } = require('../controllers/periodMonthCompare.controller');
+const { getWinningMonthsFacts } = require('../controllers/salesPlaybook.controller');
 const { authenticate } = require('../middleware/auth.middleware');
 
 router.use(authenticate);
@@ -35,6 +38,8 @@ router.get('/employee-performance', getEmployeePerformance);
 router.get('/payment-methods', getPaymentMethods);
 router.get('/procedures-by-payment-method', getProceduresByPaymentMethod);
 router.get('/month-comparison', getMonthComparison);
+router.get('/period-month-compare', getPeriodMonthCompare);
+router.get('/winning-months-facts', getWinningMonthsFacts);
 router.get('/seasonality', getSeasonality);
 router.get('/procedure-mix', getProcedureMix);
 router.get('/calendar-occupancy', getCalendarOccupancy);
@@ -42,5 +47,6 @@ router.get('/procedures-by-client', getProceduresByClient);
 router.get('/client-recurrence', getClientRecurrence);
 router.get('/lead-conversion-funnel', getLeadConversionFunnel);
 router.get('/source-funnel', getSourceFunnel);
+router.get('/platform-impact', getPlatformImpact);
 
 module.exports = router;

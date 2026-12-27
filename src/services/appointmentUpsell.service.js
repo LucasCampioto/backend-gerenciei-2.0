@@ -3,6 +3,7 @@ const Client = require('../models/Client');
 const Procedure = require('../models/Procedure');
 const Sale = require('../models/Sale');
 const agno = require('./agno.client');
+const { withSuggestionId } = require('./platformAttribution.service');
 
 function normalize(value = '') {
   return String(value)
@@ -314,7 +315,7 @@ async function buildAppointmentUpsells(userId, events, {
   if (!skipCache) {
     const cached = await require('./aiDailyCache.service').getDaily(userId, 'upsells');
     if (cached?.payload?.items) {
-      return cached.payload.items;
+      return cached.payload.items.map((item) => withSuggestionId(item));
     }
   }
 
@@ -374,7 +375,8 @@ async function buildAppointmentUpsells(userId, events, {
 
   const fallback = appointments
     .map(fallbackRecommendation)
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((item) => withSuggestionId(item));
 
   if (!appointments.length || !useAi || !agno.isAgnoEnabled()) return fallback;
 
@@ -393,14 +395,14 @@ async function buildAppointmentUpsells(userId, events, {
           (candidate) => candidate.procedureId === selectedId
         );
         if (aiItem && allowedCandidate) {
-          return {
+          return withSuggestionId({
             ...(fallbackByEvent.get(appointment.eventId) || {}),
             ...aiItem,
             source: 'agent',
             agentRunId: response.runId || '',
-          };
+          });
         }
-        return fallbackByEvent.get(appointment.eventId) || null;
+        return withSuggestionId(fallbackByEvent.get(appointment.eventId) || null);
       })
       .filter(Boolean);
   } catch (error) {

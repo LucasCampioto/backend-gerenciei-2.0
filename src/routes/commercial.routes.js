@@ -30,6 +30,14 @@ const {
   reactivationContacted,
 } = require('../controllers/intelligence.controller');
 const {
+  generateSalesPlaybookHandler,
+  getLatestSalesPlaybookHandler,
+  approveSalesPlaybookAction,
+  approveAllSalesPlaybookActions,
+  rejectSalesPlaybookAction,
+  unapproveSalesPlaybookAction,
+} = require('../controllers/salesPlaybook.controller');
+const {
   patchCommercialActionSchema,
   completeCommercialActionSchema,
   snoozeCommercialActionSchema,
@@ -64,5 +72,12 @@ router.post('/director', director);
 router.get('/reactivation/targets', reactivationTargets);
 router.post('/reactivation/generate', reactivationGenerate);
 router.post('/reactivation/:clientId/contacted', reactivationContacted);
+
+router.post('/sales-playbook/generate', generateSalesPlaybookHandler);
+router.get('/sales-playbook/latest', getLatestSalesPlaybookHandler);
+router.post('/sales-playbook/actions/approve-all', approveAllSalesPlaybookActions);
+router.post('/sales-playbook/actions/:localId/approve', approveSalesPlaybookAction);
+router.post('/sales-playbook/actions/:localId/reject', rejectSalesPlaybookAction);
+router.post('/sales-playbook/actions/:localId/unapprove', unapproveSalesPlaybookAction);
 
 module.exports = router;

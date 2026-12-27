@@ -12,6 +12,10 @@ const {
   promoteLeadFromSale,
   syncLeadsWithSales,
 } = require('../services/leadConversion.service');
+const {
+  resolveAttributionForSale,
+  applyAttributionToSale,
+} = require('../services/platformAttribution.service');
 
 /** Datas YYYY-MM-DD no fuso da clínica (Brasília). */
 const CLINIC_TZ_OFFSET = '-03:00';
@@ -61,6 +65,23 @@ function formatSale(sale, creatorNameById = null) {
     createdByUserId,
     createdByName: createdByUserId && creatorNameById
       ? creatorNameById.get(createdByUserId) || null
+      : null,
+    platformAttribution: obj.platformAttribution?.feature
+      ? {
+          feature: obj.platformAttribution.feature,
+          confidence: obj.platformAttribution.confidence || 'high',
+          touchpointId: obj.platformAttribution.touchpointId
+            ? String(obj.platformAttribution.touchpointId)
+            : null,
+          suggestionId: obj.platformAttribution.suggestionId || null,
+          campaignId: obj.platformAttribution.campaignId
+            ? String(obj.platformAttribution.campaignId)
+            : null,
+          formId: obj.platformAttribution.formId
+            ? String(obj.platformAttribution.formId)
+            : null,
+          attributedAmount: obj.platformAttribution.attributedAmount ?? 0,
+        }
       : null,
     createdAt: obj.createdAt
   };
@@ -367,12 +388,24 @@ async function createSale(req, res, next) {
         sale.clientId = linkedClient._id;
         if (!sale.clientName) sale.clientName = linkedClient.name;
         if (!sale.clientPhone) sale.clientPhone = linkedClient.phone;
-        await sale.save();
       }
     }
 
+    const attribution = await resolveAttributionForSale(
+      scopeUserId(req),
+      sale,
+      req.body || {}
+    );
+    if (attribution) {
+      await applyAttributionToSale(sale, attribution);
+      await sale.save();
+    }
+
     if (linkedClient) {
-      const recommendationId = req.body.recommendationId || '';
+      const recommendationId =
+        req.body.recommendationId
+        || sale.platformAttribution?.suggestionId
+        || '';
       await logActivity({
         ...tenantCreateFields(req),
         clientId: linkedClient._id,

@@ -3,6 +3,7 @@ const ClientActivity = require('../models/ClientActivity');
 const Sale = require('../models/Sale');
 const { isAgnoEnabled, generateReactivation } = require('./agno.client');
 const { logActivity } = require('./clientActivity.service');
+const { recordReactivationTouchpoint } = require('./platformAttribution.service');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STALE_LEAD_DAYS = 30;
@@ -341,6 +342,13 @@ async function markReactivationContacted(userId, clientId, note) {
     type: 'contact',
     content: note || 'Mensagem de reativação enviada',
   });
+  try {
+    await recordReactivationTouchpoint(userId, {}, clientId, 'contacted', {
+      note: note || '',
+    });
+  } catch {
+    /* ignore */
+  }
   return { clientId: String(client._id), contacted: true };
 }
 

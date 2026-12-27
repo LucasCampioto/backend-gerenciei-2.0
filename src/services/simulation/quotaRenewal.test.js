@@ -142,6 +142,34 @@ describe('buildQuotaPeriodResetSet', () => {
     );
     assert.deepEqual(set, {});
   });
+
+  it('resets bypass credits when period is stale even if quota already matches', () => {
+    const prev = process.env.SUBSCRIPTION_BYPASS_USER_IDS;
+    process.env.SUBSCRIPTION_BYPASS_USER_IDS = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+    try {
+      const set = buildQuotaPeriodResetSet(
+        {
+          _id: 'bbbbbbbbbbbbbbbbbbbbbbbb',
+          simulationQuotaPeriodKey: '2026-05',
+          simulationMonthlyQuota: 40,
+          simulationCreditsRemaining: 11,
+          previewQuotaPeriodKey: '2026-05',
+          previewMonthlyQuota: 20,
+          previewCreditsRemaining: 3,
+        },
+        periodKey
+      );
+      assert.deepEqual(set, {
+        simulationCreditsRemaining: 40,
+        simulationQuotaPeriodKey: '2026-06',
+        previewCreditsRemaining: 20,
+        previewQuotaPeriodKey: '2026-06',
+      });
+    } finally {
+      if (prev === undefined) delete process.env.SUBSCRIPTION_BYPASS_USER_IDS;
+      else process.env.SUBSCRIPTION_BYPASS_USER_IDS = prev;
+    }
+  });
 });
 
 describe('getSubscriptionLockState gate total', () => {

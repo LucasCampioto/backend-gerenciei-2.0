@@ -107,26 +107,27 @@ function buildQuotaPeriodResetSet(userDoc, periodKey) {
   if (bypass) {
     if (bypassShouldSyncQuota(userDoc.simulationMonthlyQuota, simQuota)) {
       set.simulationMonthlyQuota = simQuota;
-      set.simulationCreditsRemaining = simQuota;
-      set.simulationQuotaPeriodKey = periodKey;
     }
     if (bypassShouldSyncQuota(userDoc.previewMonthlyQuota, previewQuota)) {
       set.previewMonthlyQuota = previewQuota;
-      set.previewCreditsRemaining = previewQuota;
-      set.previewQuotaPeriodKey = periodKey;
     }
   }
 
   const simPeriodStale = String(userDoc.simulationQuotaPeriodKey || '') !== periodKey;
   const previewPeriodStale = String(userDoc.previewQuotaPeriodKey || '') !== periodKey;
+  const simQuotaRealign = set.simulationMonthlyQuota !== undefined;
+  const previewQuotaRealign = set.previewMonthlyQuota !== undefined;
 
-  if (!bypass && simPeriodStale) {
-    set.simulationCreditsRemaining = simQuota;
+  // Novo mês (ou realinhamento de cota admin): restaura créditos.
+  // Antes, contas bypass só renovavam quando a cota precisava ser sincronizada —
+  // se já estava em 40/20, a virada do mês não resetava.
+  if (simPeriodStale || simQuotaRealign) {
+    set.simulationCreditsRemaining = set.simulationMonthlyQuota ?? simQuota;
     set.simulationQuotaPeriodKey = periodKey;
   }
 
-  if (!bypass && previewPeriodStale) {
-    set.previewCreditsRemaining = previewQuota;
+  if (previewPeriodStale || previewQuotaRealign) {
+    set.previewCreditsRemaining = set.previewMonthlyQuota ?? previewQuota;
     set.previewQuotaPeriodKey = periodKey;
   }
 

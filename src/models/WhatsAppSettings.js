@@ -129,6 +129,34 @@ const whatsAppSettingsSchema = new mongoose.Schema(
       default: '',
       select: false,
     },
+    /**
+     * Canal de envio: wame (QR legado) | tyxter (Cloud API / Meta via Tyxter).
+     */
+    provider: {
+      type: String,
+      enum: ['wame', 'tyxter'],
+      default: 'wame',
+      index: true,
+    },
+    /** Id do número na Tyxter (sender.id / phone_number_id). */
+    tyxterPhoneNumberId: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
+    tyxterWebhookEndpointId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    /** Assinatura HMAC do endpoint — nunca expor na API. */
+    tyxterWebhookSigningSecret: {
+      type: String,
+      trim: true,
+      default: '',
+      select: false,
+    },
   },
   { timestamps: true }
 );
