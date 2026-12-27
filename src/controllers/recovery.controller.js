@@ -4,6 +4,7 @@ const {
   generateRecoveryMessage,
   markRecoverySent,
   recordRecoveryOutcome,
+  buildRecoveryPipeline,
 } = require('../services/recovery');
 const { getRecoveredRevenue, parseDateRange } = require('../services/platformAttribution.service');
 
@@ -60,8 +61,13 @@ const markSent = handle((req) =>
     trigger: req.body?.trigger,
     message: String(req.body?.message || ''),
     detail: String(req.body?.detail || '').slice(0, 300),
+    expectedValue: Math.max(Number(req.body?.expectedValue) || 0, 0),
+    actionId: req.body?.actionId || null,
   })
 );
+
+/** GET /api/commercial/recovery/pipeline — quem já foi chamada, por etapa. */
+const getPipeline = handle((req) => buildRecoveryPipeline(scopeUserId(req)));
 
 /** POST /api/commercial/recovery/:clientId/outcome — agendou, não respondeu, não quer, adiar. */
 const recordOutcome = handle((req) =>
@@ -70,6 +76,8 @@ const recordOutcome = handle((req) =>
     outcome: req.body?.outcome,
     until: req.body?.until || null,
     reason: String(req.body?.reason || ''),
+    actionId: req.body?.actionId || null,
+    expectedValue: Math.max(Number(req.body?.expectedValue) || 0, 0),
   })
 );
 
@@ -85,6 +93,7 @@ const getRecovered = handle((req) => {
 
 module.exports = {
   getBoard,
+  getPipeline,
   generateMessage,
   markSent,
   recordOutcome,

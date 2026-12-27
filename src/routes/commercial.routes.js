@@ -70,6 +70,7 @@ router.post('/director', director);
 // Recuperar vendas: quadro sem IA; mensagem só quando a clínica clica.
 router.get('/recovery', recovery.getBoard);
 router.get('/recovery/recovered', recovery.getRecovered);
+router.get('/recovery/pipeline', recovery.getPipeline);
 router.post('/recovery/:clientId/message', recovery.generateMessage);
 router.post('/recovery/:clientId/sent', recovery.markSent);
 router.post('/recovery/:clientId/outcome', recovery.recordOutcome);
