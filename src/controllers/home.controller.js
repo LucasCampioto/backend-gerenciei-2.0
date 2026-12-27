@@ -10,6 +10,7 @@ const User = require('../models/User');
 const DailyBriefing = require('../models/DailyBriefing');
 const { getEvents } = require('../services/googleCalendar.service');
 const { buildActionQueue } = require('../services/actionQueue.service');
+const features = require('../config/features');
 const {
   buildClosingQueue,
   runDailyAiAnalyses,
@@ -413,6 +414,8 @@ async function getDailyHome(req, res, next) {
     const campaignService = require('../services/whatsappCampaign.service');
     let whatsappCampaigns = { dateKey: todayKey, pendingCount: 0, items: [] };
     try {
+      // Recurso oculto: só gera campanhas (IA) com FEATURE_WA_DAILY_CAMPAIGNS=1.
+      if (!features.dailyCampaignsEnabled()) throw Object.assign(new Error('disabled'), { silent: true });
       // Sempre via IA; troca pending legado (rule_fallback) por campanhas do Agno.
       whatsappCampaigns = await campaignService.ensureAgentDailyCampaigns(scopeUserId(req));
       if (whatsappCampaigns.pendingCount) {
@@ -429,7 +432,7 @@ async function getDailyHome(req, res, next) {
           .catch(() => {});
       }
     } catch (err) {
-      console.warn('[home] whatsapp campaigns:', err.message);
+      if (!err.silent) console.warn('[home] whatsapp campaigns:', err.message);
     }
 
     res.json({
@@ -505,7 +508,7 @@ async function getDailyHome(req, res, next) {
     const needsDailyAi = !closingRankCache?.payload
       || !directorCache?.payload
       || !upsellsCache?.payload
-      || !waCampaignsCache?.payload;
+      || (features.dailyCampaignsEnabled() && !waCampaignsCache?.payload);
     if (needsDailyAi) {
       setImmediate(() => {
         runDailyAiAnalyses(scopeUserId(req), {

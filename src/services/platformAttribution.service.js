@@ -210,23 +210,6 @@ async function recordWhatsAppSent(outboxItem) {
   });
 }
 
-async function recordReactivationTouchpoint(userId, tenantFields, clientId, action, meta = {}) {
-  if (!clientId) return null;
-  const cid = mongoose.Types.ObjectId.isValid(clientId)
-    ? new mongoose.Types.ObjectId(clientId)
-    : null;
-  if (!cid) return null;
-
-  return recordTouchpoint({
-    ...tenantFields,
-    userId,
-    feature: 'whatsapp_reactivation',
-    action,
-    clientId: cid,
-    meta,
-  });
-}
-
 async function recordRecoveryTouchpoint(userId, tenantFields, clientId, { trigger, commercialActionId = null } = {}) {
   if (!clientId) return null;
   return recordTouchpoint({
@@ -691,7 +674,6 @@ module.exports = {
   recordJourneyClick,
   recordCaptureTouchpoint,
   recordWhatsAppSent,
-  recordReactivationTouchpoint,
   recordRecoveryTouchpoint,
   getRecoveredRevenue,
   resolveWhatsAppAttribution,

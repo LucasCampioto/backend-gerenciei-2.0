@@ -289,7 +289,8 @@ async function generateRecoveryMessage(userId, clientId, { trigger, detail = '',
     trigger,
     procedureName,
   };
-  const fallback = () => ({ message: templateMessage(target, { variant }), source: 'template' });
+  const howTo = TRIGGERS[trigger].howTo;
+  const fallback = () => ({ message: templateMessage(target, { variant }), source: 'template', howTo });
 
   const agno = require('../agno.client');
   if (!agno.isAgnoEnabled()) return fallback();
@@ -328,7 +329,7 @@ async function generateRecoveryMessage(userId, clientId, { trigger, detail = '',
     });
     const message = String(res?.data?.whatsappMessage || '').trim();
     if (!message || res?.source === 'heuristic') return fallback();
-    return { message, source: 'ai' };
+    return { message, source: 'ai', howTo };
   } catch (err) {
     console.warn('[recovery] mensagem via IA falhou, usando modelo:', err.message);
     return fallback();

@@ -807,7 +807,10 @@ async function processReminders() {
         return { processed: 0, queued: 0, skipped: 0, error: error.message };
       });
 
-    const inactiveReturn = await require('./whatsappInactiveReturn.service')
+    // Recurso oculto: envio automático para inativos só com FEATURE_INACTIVE_AUTO_RETURN=1.
+    const inactiveReturn = !require('../config/features').inactiveAutoReturnEnabled()
+      ? { processed: 0, queued: 0, skipped: 0, disabled: true }
+      : await require('./whatsappInactiveReturn.service')
       .processInactiveReturnFollowUps()
       .catch((error) => {
         console.warn('[whatsapp] inactive return failed:', error.message);

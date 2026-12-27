@@ -247,6 +247,20 @@ X-Cron-Secret: <WHATSAPP_CRON_SECRET>
 
 A **confirmação de agenda** só envia a partir das **8:30 BRT**, em lote dos eventos do dia (dedupe por evento). O mesmo cron continua processando outbox (funil, campanhas, no-show) a qualquer hora.
 
+## Recursos ocultos (feature flags)
+
+Recursos que saíram da tela mas continuam no código. Desligados por padrão; para religar, use `1` aqui **e** troque a flag correspondente em `signly-assinaturas-digitais/src/lib/features.ts`.
+
+| Variável | Efeito quando `1` |
+|---|---|
+| `FEATURE_WA_DAILY_CAMPAIGNS` | Gera as "Campanhas do dia" por IA ao abrir a home e no job diário (custo de IA). |
+| `FEATURE_INACTIVE_AUTO_RETURN` | Liga o envio automático diário para clientes inativos (respeita o `inactiveReturnEnabled` de cada clínica). |
+
+```env
+# FEATURE_WA_DAILY_CAMPAIGNS=1
+# FEATURE_INACTIVE_AUTO_RETURN=1
+```
+
 ## Proxy / Vercel
 
 ```env

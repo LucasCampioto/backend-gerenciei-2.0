@@ -25,9 +25,6 @@ const {
   getContext,
   agnoStatus,
   learning,
-  reactivationTargets,
-  reactivationGenerate,
-  reactivationContacted,
 } = require('../controllers/intelligence.controller');
 const {
   generateSalesPlaybookHandler,
@@ -76,9 +73,6 @@ router.get('/recovery/recovered', recovery.getRecovered);
 router.post('/recovery/:clientId/message', recovery.generateMessage);
 router.post('/recovery/:clientId/sent', recovery.markSent);
 router.post('/recovery/:clientId/outcome', recovery.recordOutcome);
-router.get('/reactivation/targets', reactivationTargets);
-router.post('/reactivation/generate', reactivationGenerate);
-router.post('/reactivation/:clientId/contacted', reactivationContacted);
 
 router.post('/sales-playbook/generate', generateSalesPlaybookHandler);
 router.get('/sales-playbook/latest', getLatestSalesPlaybookHandler);

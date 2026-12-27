@@ -1198,7 +1198,10 @@ async function runDailyAiAnalyses(userId, {
     });
   }
 
-  const waCampaignsClaim = await aiDailyCache.claimOrGet(userId, 'wa_campaigns');
+  // Recurso oculto: campanhas do dia só com FEATURE_WA_DAILY_CAMPAIGNS=1.
+  const waCampaignsClaim = require('../config/features').dailyCampaignsEnabled()
+    ? await aiDailyCache.claimOrGet(userId, 'wa_campaigns')
+    : { shouldCompute: false };
   if (waCampaignsClaim.shouldCompute) {
     jobs.push(
       (async () => {

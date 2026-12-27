@@ -283,45 +283,6 @@ async function learning(req, res, next) {
   }
 }
 
-async function reactivationTargets(req, res, next) {
-  try {
-    const {
-      collectReactivationTargets,
-    } = require('../services/reactivation.service');
-    const targets = await collectReactivationTargets(scopeUserId(req));
-    res.json({ success: true, data: { targets } });
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function reactivationGenerate(req, res, next) {
-  try {
-    const { generateReactivationCampaign } = require('../services/reactivation.service');
-    const data = await generateReactivationCampaign(scopeUserId(req));
-    res.json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function reactivationContacted(req, res, next) {
-  try {
-    const { markReactivationContacted } = require('../services/reactivation.service');
-    const data = await markReactivationContacted(
-      scopeUserId(req),
-      req.params.clientId,
-      req.body?.note
-    );
-    res.json({ success: true, data });
-  } catch (error) {
-    if (error.statusCode === 404) {
-      return res.status(404).json({ success: false, error: error.message });
-    }
-    next(error);
-  }
-}
-
 module.exports = {
   qualify,
   offer,
@@ -336,7 +297,4 @@ module.exports = {
   getContext,
   agnoStatus,
   learning,
-  reactivationTargets,
-  reactivationGenerate,
-  reactivationContacted,
 };
