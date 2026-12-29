@@ -325,7 +325,9 @@ async function createSale(req, res, next) {
       installments,
     } = req.body;
 
-    const installmentCount = paymentMethod === 'crédito' ? (installments || 1) : 1;
+    // Parcelas valem para crédito e link de pagamento (a taxa do link é única).
+    const allowsInstallments = paymentMethod === 'crédito' || paymentMethod === 'link de pagamento';
+    const installmentCount = allowsInstallments ? (installments || 1) : 1;
     const feePercentage = await getFeePercentageForUser(
       scopeUserId(req),
       paymentMethod,

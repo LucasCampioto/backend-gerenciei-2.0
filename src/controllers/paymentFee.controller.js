@@ -2,7 +2,7 @@ const PaymentFee = require('../models/PaymentFee');
 const { tenantFilter, tenantDocFilter, tenantCreateFields } = require('../utils/tenantScope');
 const {
   FEE_SCHEDULE,
-  BRAND_GROUP_IDS,
+  FEE_GROUP_IDS,
   resolveFeeKey,
   resolveBrandGroup,
   buildDefaultFeesResponse,
@@ -67,7 +67,7 @@ async function updatePaymentFees(req, res, next) {
     for (const item of fees) {
       const { brandGroup, feeKey, feePercentage } = item;
 
-      if (!BRAND_GROUP_IDS.includes(brandGroup) && brandGroup !== 'default') {
+      if (!FEE_GROUP_IDS.includes(brandGroup)) {
         return res.status(400).json({
           success: false,
           message: `Grupo de bandeira inválido: ${brandGroup}`,

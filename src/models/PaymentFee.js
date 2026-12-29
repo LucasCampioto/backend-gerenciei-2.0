@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { organizationScopePlugin } = require('./plugins/organizationScope');
-const { BRAND_GROUP_IDS } = require('../constants/paymentFee.constants');
+const { FEE_GROUP_IDS } = require('../constants/paymentFee.constants');
 
 const paymentFeeSchema = new mongoose.Schema({
   userId: {
@@ -11,7 +11,7 @@ const paymentFeeSchema = new mongoose.Schema({
   },
   brandGroup: {
     type: String,
-    enum: [...BRAND_GROUP_IDS, 'default'],
+    enum: FEE_GROUP_IDS,
     required: true,
   },
   feeKey: {
